@@ -2,13 +2,22 @@
 
 A simple Order Management System backend built with **Python + FastAPI** for learning backend fundamentals.
 
+## Features
+
+- **User Authentication**: JWT-based registration and login
+- **Product Catalog**: Browse and filter products
+- **Order Management**: Create, view, update, and cancel orders
+- **Stock Management**: Automatic stock deduction and restoration
+- **Order Status Workflow**: Pending → Confirmed → Shipped → Delivered
+
 ## Tech Stack
 
-- **Framework**: FastAPI (Python 3.11+)
+- **Framework**: FastAPI (Python 3.9+)
 - **Database**: PostgreSQL 15
 - **ORM**: SQLAlchemy 2.0
-- **Authentication**: JWT (python-jose)
-- **Validation**: Pydantic
+- **Migrations**: Alembic
+- **Authentication**: JWT (python-jose) + bcrypt password hashing
+- **Validation**: Pydantic v2
 - **Testing**: pytest
 - **Containerization**: Docker + Docker Compose
 
@@ -17,21 +26,40 @@ A simple Order Management System backend built with **Python + FastAPI** for lea
 ```
 .
 ├── app/
-│   ├── core/           # Configuration, database, security
-│   │   ├── config.py   # Environment settings
-│   │   └── database.py # Database connection
-│   ├── models/         # SQLAlchemy ORM models
-│   ├── schemas/        # Pydantic request/response schemas
-│   ├── routes/         # API endpoints (controllers)
-│   │   └── health.py   # Health check endpoint
-│   ├── services/       # Business logic layer
-│   └── main.py         # Application entry point
-├── tests/              # Test files
-├── docker-compose.yml  # Docker services configuration
-├── Dockerfile          # Application container
-├── requirements.txt    # Python dependencies
-├── .env.example        # Environment template
-└── ARCHITECTURE.md     # Architecture decisions
+│   ├── core/              # Configuration, security, dependencies
+│   │   ├── config.py      # Environment settings
+│   │   ├── security.py    # Password hashing, JWT
+│   │   └── dependencies.py # FastAPI dependencies
+│   ├── database/
+│   │   └── database.py    # Database connection & session
+│   ├── models/            # SQLAlchemy ORM models
+│   │   ├── user.py        # User model
+│   │   ├── product.py     # Product model
+│   │   └── order.py       # Order & OrderItem models
+│   ├── schemas/           # Pydantic request/response schemas
+│   │   ├── user.py        # Auth schemas
+│   │   ├── product.py     # Product schemas
+│   │   └── order.py       # Order schemas
+│   ├── routes/            # API endpoints (controllers)
+│   │   ├── auth.py        # Authentication routes
+│   │   ├── products.py    # Product routes
+│   │   ├── orders.py      # Order routes
+│   │   └── health.py      # Health check
+│   ├── services/          # Business logic layer
+│   │   ├── user_service.py
+│   │   ├── product_service.py
+│   │   └── order_service.py
+│   └── main.py            # Application entry point
+├── alembic/               # Database migrations
+│   ├── versions/          # Migration files
+│   └── env.py             # Migration config
+├── scripts/
+│   └── seed_products.py   # Seed initial products
+├── tests/                 # Test files
+├── docker-compose.yml     # Docker services
+├── Dockerfile             # Application container
+├── requirements.txt       # Python dependencies
+└── .env.example           # Environment template
 ```
 
 ## Quick Start
@@ -62,13 +90,19 @@ cp .env.example .env
 
 # 4. Start PostgreSQL (via Docker or local install)
 docker run -d --name oms_postgres \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=oms_db \
+  -e POSTGRES_USER=user \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=db \
   -p 5432:5432 \
   postgres:15-alpine
 
-# 5. Run the application
+# 5. Run migrations
+alembic upgrade head
+
+# 6. Seed products (optional)
+python scripts/seed_products.py
+
+# 7. Run the application
 uvicorn app.main:app --reload
 
 # API will be available at http://localhost:8000
@@ -89,22 +123,128 @@ pytest -v
 
 ## API Endpoints
 
-| Method | Endpoint  | Description          |
-|--------|-----------|----------------------|
-| GET    | `/`       | API information      |
-| GET    | `/health` | Health check         |
-| GET    | `/docs`   | Swagger UI           |
-| GET    | `/redoc`  | ReDoc documentation  |
+### Authentication
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v1/auth/register` | Register new user |
+| POST | `/api/v1/auth/login` | Login and get JWT |
+| GET | `/api/v1/auth/me` | Get current user profile |
+
+### Products
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/products` | List all products |
+| GET | `/api/v1/products?category=Electronics` | Filter by category |
+| GET | `/api/v1/products/{id}` | Get product by ID |
+
+### Orders (Protected - requires JWT)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v1/orders` | Create new order |
+| GET | `/api/v1/orders` | List user's orders |
+| GET | `/api/v1/orders/{id}` | Get order details |
+| PUT | `/api/v1/orders/{id}` | Full order update |
+| PATCH | `/api/v1/orders/{id}` | Partial update (address/qty) |
+| PATCH | `/api/v1/orders/{id}/status` | Update order status |
+| DELETE | `/api/v1/orders/{id}` | Cancel order |
+
+### Health
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | API information |
+| GET | `/health` | Health check |
+| GET | `/docs` | Swagger UI |
+| GET | `/redoc` | ReDoc documentation |
+
+## Example API Usage
+
+### Register a User
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "name": "John Doe", "password": "secretpass123"}'
+```
+
+### Login
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "password": "secretpass123"}'
+```
+
+### Create Order (with JWT)
+```bash
+curl -X POST http://localhost:8000/api/v1/orders \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -d '{
+    "shipping_address": "123 Main St, City, Country",
+    "items": [
+      {"product_id": "product-uuid-here", "quantity": 2}
+    ]
+  }'
+```
 
 ## Environment Variables
 
-| Variable                    | Description              | Default                                    |
-|-----------------------------|--------------------------|--------------------------------------------|
-| `DATABASE_URL`              | PostgreSQL connection    | `postgresql://postgres:postgres@localhost:5432/oms_db` |
-| `JWT_SECRET_KEY`            | Secret for JWT tokens    | (required for production)                  |
-| `JWT_ALGORITHM`             | JWT signing algorithm    | `HS256`                                    |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiration time  | `30`                                       |
-| `DEBUG`                     | Enable debug mode        | `false`                                    |
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `DATABASE_URL` | PostgreSQL connection | `postgresql://oms_user:oms_password@db:5432/oms_db` |
+| `JWT_SECRET_KEY` | Secret for JWT tokens | (required) |
+| `JWT_ALGORITHM` | JWT signing algorithm | `HS256` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiration | `30` |
+| `DEBUG` | Enable debug mode | `false` |
+
+## Database Schema
+
+```
+┌──────────────┐       ┌──────────────┐
+│    users     │       │   products   │
+├──────────────┤       ├──────────────┤
+│ id (UUID)    │       │ id (UUID)    │
+│ email        │       │ name         │
+│ name         │       │ description  │
+│ password_hash│       │ price        │
+│ created_at   │       │ stock        │
+│ updated_at   │       │ category     │
+└──────────────┘       │ created_at   │
+       │               │ updated_at   │
+       │               └──────────────┘
+       │                      │
+       ▼                      │
+┌──────────────┐              │
+│    orders    │              │
+├──────────────┤              │
+│ id (UUID)    │              │
+│ user_id (FK) │              │
+│ status       │              │
+│ total_amount │              │
+│ shipping_addr│              │
+│ created_at   │              │
+│ updated_at   │              │
+└──────────────┘              │
+       │                      │
+       ▼                      ▼
+┌────────────────────────────────┐
+│         order_items            │
+├────────────────────────────────┤
+│ id (UUID)                      │
+│ order_id (FK)                  │
+│ product_id (FK)                │
+│ quantity                       │
+│ unit_price                     │
+│ subtotal                       │
+│ created_at                     │
+└────────────────────────────────┘
+```
+
+## Order Status Flow
+
+```
+PENDING → CONFIRMED → SHIPPED → DELIVERED
+    ↓         ↓
+ CANCELLED  CANCELLED
+```
 
 ## Development
 
@@ -120,4 +260,10 @@ docker-compose logs -f app
 
 # Rebuild after code changes
 docker-compose up --build
+
+# Run migrations
+alembic upgrade head
+
+# Create new migration
+alembic revision --autogenerate -m "description"
 ```

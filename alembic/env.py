@@ -4,6 +4,7 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 from app.core.config import get_settings
 from app.database.database import Base
+from app.models import User, Product, Order, OrderItem  # noqa: F401
 
 config = context.config
 

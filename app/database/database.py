@@ -3,7 +3,7 @@ Database configuration and session management.
 Uses SQLAlchemy for ORM operations.
 """
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -17,19 +17,28 @@ engine = create_engine(
 )
 
 # Session factory
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessionLocal = sessionmaker(
+    bind=engine,
+    autocommit=False,
+    autoflush=False
+)
 
 # Base class for all models
-Base = declarative_base()
+class Base(DeclarativeBase):
+    pass
 
 
 def get_db():
     """
     Dependency that provides a database session.
     Ensures proper cleanup after request is complete.
+    Rolls back on errors to maintain transaction integrity.
     """
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

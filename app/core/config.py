@@ -2,28 +2,20 @@
 Application configuration using Pydantic Settings.
 Loads configuration from environment variables and .env file.
 """
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
     
-    # Application
     app_name: str = "Order Management System"
     debug: bool = False
-    
-    # Database
     database_url: str
-    
-    # JWT Authentication
     jwt_secret_key: str
     jwt_algorithm: str
     access_token_expire_minutes: int
-    
-    class Config:
-        env_file = ".env"
-        case_sensitive = False
 
 
 @lru_cache()

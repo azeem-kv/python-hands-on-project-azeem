@@ -10,26 +10,35 @@ from app.services import product_service
 router = APIRouter(prefix="/products", tags=["Products"])
 
 
-@router.get("", response_model=List[ProductOut])
+@router.get(
+    "",
+    response_model=List[ProductOut],
+    summary="List products",
+    description="Returns a paginated list of products. "
+    "Optionally filter by category. Supports skip/limit pagination.",
+)
 def list_products(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=100),
-    category: Optional[str] = None,
-    db: Session = Depends(get_db)
+    skip: int = Query(0, ge=0, description="Number of products to skip"),
+    limit: int = Query(100, ge=1, le=100, description="Max products to return (1-100)"),
+    category: Optional[str] = Query(None, description="Filter by category name"),
+    db: Session = Depends(get_db),
 ):
-    """List all products with optional filtering."""
     if category:
         return product_service.get_products_by_category(db, category)
     return product_service.get_all_products(db, skip=skip, limit=limit)
 
 
-@router.get("/{product_id}", response_model=ProductOut)
+@router.get(
+    "/{product_id}",
+    response_model=ProductOut,
+    summary="Get product by ID",
+    description="Returns a single product by its UUID. Returns 404 if not found.",
+)
 def get_product(product_id: UUID, db: Session = Depends(get_db)):
-    """Get a specific product by ID."""
     product = product_service.get_product_by_id(db, product_id)
     if not product:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Product not found"
+            detail="Product not found",
         )
     return ProductOut.model_validate(product)

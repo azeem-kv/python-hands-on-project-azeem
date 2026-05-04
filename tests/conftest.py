@@ -15,13 +15,34 @@ SQLALCHEMY_DATABASE_URL = os.getenv(
     "postgresql://oms_user:oms_password@localhost:5432/oms_test"
 )
 
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+_engine = None
+_TestingSessionLocal = None
+
+
+def _get_engine():
+    global _engine, _TestingSessionLocal
+    if _engine is None:
+        _engine = create_engine(SQLALCHEMY_DATABASE_URL)
+        _TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
+    return _engine
+
+
+def _get_session_factory():
+    _get_engine()
+    return _TestingSessionLocal
 
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_database():
-    """Create tables once at the start of the test session."""
+def setup_database(request):
+    """Create tables once at the start of the test session.
+    Skips DB setup when only running unit tests (no DB needed).
+    """
+    items = [item for item in request.session.items if "unit" not in str(item.fspath)]
+    if not items:
+        yield
+        return
+
+    engine = _get_engine()
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
@@ -31,14 +52,14 @@ def setup_database():
 @pytest.fixture(scope="function")
 def db_session():
     """Create a database session and truncate tables after each test."""
-    session = TestingSessionLocal()
-    
+    session = _get_session_factory()()
+
     yield session
-    
+
     session.rollback()
     session.close()
-    
-    # Truncate all tables to clean up test data
+
+    engine = _get_engine()
     with engine.connect() as conn:
         conn.execute(text("TRUNCATE TABLE order_items, orders, products, users RESTART IDENTITY CASCADE"))
         conn.commit()

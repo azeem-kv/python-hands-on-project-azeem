@@ -51,7 +51,7 @@ def decode_token(token: str) -> Optional[str]:
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm]
         )
-        user_id: str = payload.get("sub")
+        user_id: Optional[str] = payload.get("sub")
         if user_id is None:
             return None
         return user_id

@@ -1,6 +1,6 @@
 """Order schemas for request/response validation."""
 from typing import Optional, List, Dict
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from uuid import UUID
 from datetime import datetime
 from app.models.order import OrderStatus
@@ -8,8 +8,8 @@ from app.models.order import OrderStatus
 
 class OrderItemCreate(BaseModel):
     """Schema for creating an order item."""
-    product_id: UUID
-    quantity: int
+    product_id: UUID = Field(..., description="UUID of the product to order")
+    quantity: int = Field(..., gt=0, description="Quantity (must be > 0)")
 
     @field_validator("quantity")
     @classmethod
@@ -26,14 +26,18 @@ class OrderItemOut(BaseModel):
     id: UUID
     product_id: UUID
     quantity: int
-    unit_price: float
-    subtotal: float
+    unit_price: float = Field(..., description="Price per unit at time of purchase")
+    subtotal: float = Field(..., description="quantity * unit_price")
 
 
 class OrderCreate(BaseModel):
     """Schema for creating an order."""
-    shipping_address: str
-    items: List[OrderItemCreate]
+    shipping_address: str = Field(
+        ..., min_length=1, max_length=500, description="Delivery address"
+    )
+    items: List[OrderItemCreate] = Field(
+        ..., min_length=1, description="At least one item required"
+    )
 
     @field_validator("shipping_address")
     @classmethod
@@ -52,7 +56,7 @@ class OrderCreate(BaseModel):
 
 class OrderUpdate(BaseModel):
     """Schema for full order update."""
-    shipping_address: Optional[str] = None
+    shipping_address: Optional[str] = Field(None, max_length=500)
     items: Optional[List[OrderItemCreate]] = None
 
     @field_validator("shipping_address")
@@ -65,8 +69,10 @@ class OrderUpdate(BaseModel):
 
 class OrderPartialUpdate(BaseModel):
     """Schema for partial order update (PATCH)."""
-    shipping_address: Optional[str] = None
-    quantity_updates: Optional[Dict[str, int]] = None
+    shipping_address: Optional[str] = Field(None, max_length=500)
+    quantity_updates: Optional[Dict[str, int]] = Field(
+        None, description="Map of product_id -> new quantity"
+    )
 
     @field_validator("shipping_address")
     @classmethod
@@ -78,7 +84,9 @@ class OrderPartialUpdate(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     """Schema for updating order status."""
-    status: OrderStatus
+    status: OrderStatus = Field(
+        ..., description="Target status (must follow valid transition rules)"
+    )
 
 
 class OrderOut(BaseModel):

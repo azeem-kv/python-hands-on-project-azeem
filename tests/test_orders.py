@@ -50,7 +50,7 @@ def test_create_order_invalid_product(client, auth_headers):
         }
     )
     assert response.status_code == 400
-    assert "not found" in response.json()["detail"].lower()
+    assert "not found" in response.json()["message"].lower()
 
 
 def test_create_order_insufficient_stock(client, auth_headers, test_products):
@@ -66,7 +66,7 @@ def test_create_order_insufficient_stock(client, auth_headers, test_products):
         }
     )
     assert response.status_code == 400
-    assert "insufficient stock" in response.json()["detail"].lower()
+    assert "insufficient stock" in response.json()["message"].lower()
 
 
 def test_create_order_empty_items(client, auth_headers):

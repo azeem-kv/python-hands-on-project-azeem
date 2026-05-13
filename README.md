@@ -16,7 +16,7 @@ A simple Order Management System backend built with **Python + FastAPI** for lea
 - **Database**: PostgreSQL 15
 - **ORM**: SQLAlchemy 2.0
 - **Migrations**: Alembic
-- **Authentication**: JWT (python-jose) + bcrypt password hashing
+- **Authentication**: JWT (python-jose) + Argon2 password hashing
 - **Validation**: Pydantic v2
 - **Testing**: pytest
 - **Containerization**: Docker + Docker Compose
@@ -244,6 +244,49 @@ curl -X POST http://localhost:8000/api/v1/orders \
 PENDING → CONFIRMED → SHIPPED → DELIVERED
     ↓         ↓
  CANCELLED  CANCELLED
+```
+
+## Error Response Format
+
+All errors follow a consistent JSON structure:
+
+```json
+{
+  "error": true,
+  "status_code": 422,
+  "message": "Validation error: invalid request data",
+  "details": [
+    {"field": "body -> email", "message": "value is not a valid email address"}
+  ]
+}
+```
+
+| Status | Meaning |
+|--------|---------|
+| 400 | Bad request (business rule violation) |
+| 401 | Invalid or missing authentication |
+| 403 | Forbidden (accessing another user's resource) |
+| 404 | Resource not found |
+| 422 | Validation error (invalid input shape/type) |
+| 500 | Unexpected server error |
+
+## Logging
+
+The application uses structured logging via Python's `logging` module:
+
+- **Request logs**: every incoming request and outgoing response with method, path, status, and duration
+- **Error logs**: all HTTP errors and unhandled exceptions with stack traces
+- **App logs**: startup and key lifecycle events
+
+Log level is controlled by the `DEBUG` environment variable (`true` = DEBUG, `false` = INFO).
+
+```bash
+# View logs in Docker
+docker-compose logs -f app
+
+# Sample log output
+2026-01-15 10:30:00 | INFO     | oms.requests | -> POST /api/v1/auth/register
+2026-01-15 10:30:01 | INFO     | oms.requests | <- POST /api/v1/auth/register 201 (45.2ms)
 ```
 
 ## Development

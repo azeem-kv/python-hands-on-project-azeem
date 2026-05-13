@@ -13,6 +13,9 @@ from app.schemas.order import (
     OrderListOut,
 )
 from app.services import product_service
+from app.core.logging_config import get_logger
+
+logger = get_logger("order_service")
 
 
 def create_order(db: Session, user: User, order_data: OrderCreate) -> OrderOut:
@@ -67,7 +70,8 @@ def create_order(db: Session, user: User, order_data: OrderCreate) -> OrderOut:
     db.add_all(order_items)
     db.commit()
     db.refresh(order)
-    
+
+    logger.info("Order created: id=%s user=%s total=%.2f", order.id, user.id, total_amount)
     return OrderOut.model_validate(order)
 
 
@@ -269,11 +273,13 @@ def update_order_status(db: Session, order_id: UUID, user: User, status_update: 
     
     if status_update.status == OrderStatus.CANCELLED:
         _restore_stock(db, order)
-    
+
+    old_status = order.status.value
     order.status = status_update.status
     db.commit()
     db.refresh(order)
-    
+
+    logger.info("Order %s status: %s -> %s", order.id, old_status, status_update.status.value)
     return OrderOut.model_validate(order)
 
 

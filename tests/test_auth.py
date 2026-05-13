@@ -34,7 +34,7 @@ def test_register_duplicate_email(client):
     user_data["name"] = "User Two"
     response2 = client.post("/api/v1/auth/register", json=user_data)
     assert response2.status_code == 400
-    assert "already registered" in response2.json()["detail"].lower()
+    assert "already registered" in response2.json()["message"].lower()
 
 
 def test_login_success(client):
